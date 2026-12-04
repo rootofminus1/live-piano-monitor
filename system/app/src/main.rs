@@ -4,7 +4,6 @@ use bevy_egui::EguiPlugin;
 use crate::{features::{keyboard::KeyboardPlugin, pipeline::PipelinePlugin}, screens::ScreensPlugin, settings::plugin::SettingsPlugin, state::AppState, ui::UiPlugin};
 
 mod state;
-mod testing;
 mod screens;
 mod features;
 mod settings;
