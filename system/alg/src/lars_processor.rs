@@ -1,6 +1,6 @@
 use core::{ModelInfo, Note, Tone, generate_keys};
 
-use crate::{PitchProcessor, data::{TrainingData, data_to_dict_matrix}, dsp::{FFT_ACCUMULATE_BLOCKS, NONZERO_COEFS, OFFSET_THRESHOLD_DB, ONSET_THRESHOLD_DB, TOTAL_SIZE, compute_fft, rms_db}};
+use crate::{PitchProcessor, data::{TrainingData, data_to_dict_matrix}, dsp::{FFT_ACCUMULATE_BLOCKS, NONZERO_COEFS, OFFSET_THRESHOLD_DB, ONSET_THRESHOLD_DB, TOTAL_SIZE, compute_fft, rms_db}, processor::{DetectionMode, DetectionProfile, PitchRange}};
 
 use ndarray::{Array1, Array2};
 use sklears_linear::Lars;
@@ -47,6 +47,23 @@ impl LarsProcessor {
             ring: vec![0.0f32; TOTAL_SIZE],
             write_pos: 0,
             block_count: 0,
+        }
+    }
+
+    pub fn profile_for(info: &ModelInfo) -> DetectionProfile {
+        let pitch_range = if info.key_count == 0 {
+            None
+        } else {
+            let high = Tone::from_midi(info.start_tone.midi() + info.key_count as i32 - 1);
+            Some(PitchRange::new(info.start_tone, high))
+        };
+
+        DetectionProfile {
+            name: format!("LARS ({})", info.name),
+            mode: DetectionMode::Polyphonic,
+            pitch_range,
+            max_polyphony: Some(NONZERO_COEFS),
+            requires_model: true,
         }
     }
 
@@ -141,5 +158,46 @@ impl PitchProcessor for LarsProcessor {
         buf.extend_from_slice(&self.ring[..self.write_pos]);
 
         compute_fft(&buf).map(|fft| self.detect(fft))
+    }
+}
+
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn piano_model() -> ModelInfo {
+        ModelInfo {
+            name: "test piano".to_string(),
+            filename: "test.bin".to_string(),
+            start_tone: Tone::new(Note::A, 0),
+            key_count: 88,
+        }
+    }
+
+    #[test]
+    fn profile_uses_model_range_and_polyphony_limit() {
+        let profile = LarsProcessor::profile_for(&piano_model());
+
+        assert_eq!(profile.mode, DetectionMode::Polyphonic);
+        assert_eq!(profile.max_polyphony, Some(NONZERO_COEFS));
+        assert!(profile.requires_model);
+
+        let range = profile.pitch_range.expect("non-empty model");
+        assert_eq!(range.low, Tone::new(Note::A, 0));
+        assert_eq!(range.high, Tone::new(Note::C, 8));
+        assert!(range.contains(Tone::new(Note::C, 4)));
+        assert!(!range.contains(Tone::new(Note::Cs, 8)));
+    }
+
+    #[test]
+    fn profile_has_no_range_for_an_empty_model() {
+        let info = ModelInfo {
+            key_count: 0,
+            ..piano_model()
+        };
+
+        assert_eq!(LarsProcessor::profile_for(&info).pitch_range, None);
     }
 }
