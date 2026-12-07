@@ -3,7 +3,7 @@ use bevy::prelude::*;
 use bevy_egui::{egui, EguiContexts, EguiPrimaryContextPass};
 
 use crate::{
-    features::{keyboard::RebuildKeyboard, pipeline::{DeviceList, RestartPipeline}}, settings::data::{AppSettings, KeyboardKind}, state::AppState
+    features::{keyboard::RebuildKeyboard, pipeline::{DeviceList, Pipeline, RestartPipeline}}, settings::data::{AppSettings, KeyboardKind}, state::AppState
 };
 
 
@@ -48,6 +48,7 @@ pub fn ui_menu_system(
     mut ui_state: ResMut<SettingsUiState>,
 
     device_list: Option<Res<DeviceList>>,
+    pipeline: Option<Res<Pipeline>>,
 
     current_state: Res<State<AppState>>,
     mut next_state: ResMut<NextState<AppState>>,
@@ -177,6 +178,20 @@ pub fn ui_menu_system(
                         "Monophonic",
                     );
                 });
+
+            if let Some(pipeline) = &pipeline {
+                match &pipeline.profile {
+                    Some(profile) => {
+                        ui.label(profile.summary());
+                    }
+                    None => {
+                        ui.colored_label(
+                            egui::Color32::RED,
+                            "No detector available for the current settings.",
+                        );
+                    }
+                }
+            }
 
             // models section
 
