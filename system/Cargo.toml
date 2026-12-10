@@ -3,6 +3,7 @@ members = [
     "core",
     "alg",
     "app",
+    "tools",
     "proto/collector",
     "proto/tracker"
 ]
